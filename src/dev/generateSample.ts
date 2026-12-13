@@ -26,6 +26,8 @@ const TRIPS = [
   { country: 'IT', utcOffsetHours: 1, from: '2025-07-10', to: '2025-07-17' },
   { country: 'ES', utcOffsetHours: 1, from: '2026-04-02', to: '2026-04-08' },
 ];
+/** A week of private sessions (UTC days), so the private-session share isn't always 0%. */
+const PRIVATE_WEEK = { from: '2025-02-10', to: '2025-02-16' };
 /** Relative listening intensity per LOCAL hour of day, 0-23. */
 const HOUR_WEIGHTS = [1, 0.5, 0.3, 0.2, 0.2, 0.4, 1.5, 4, 6, 4, 3, 3, 4, 3, 3, 4, 5, 7, 6, 6, 7, 6, 4, 2];
 
@@ -80,6 +82,7 @@ export function generateSampleExtended(options: SampleOptions = {}): RawRecord[]
     const weekday = new Date(day).getUTCDay();
     const iso = new Date(day).toISOString().slice(0, 10);
     const place = TRIPS.find((t) => iso >= t.from && iso <= t.to) ?? HOME;
+    const incognito = iso >= PRIVATE_WEEK.from && iso <= PRIVATE_WEEK.to;
     const toUtc = (localHourFloat: number) => day + (localHourFloat - place.utcOffsetHours) * 3_600_000;
     const mean = weekday === 0 || weekday === 6 ? 40 : 28;
     const count = Math.max(0, Math.round(mean * (0.5 + rand())));
@@ -96,7 +99,7 @@ export function generateSampleExtended(options: SampleOptions = {}): RawRecord[]
         ip_addr: '0.0.0.0',
         offline: rand() < 0.03,
         offline_timestamp: null,
-        incognito_mode: false,
+        incognito_mode: incognito,
       };
 
       if (rand() < 0.005) {
@@ -150,7 +153,7 @@ export function generateSampleExtended(options: SampleOptions = {}): RawRecord[]
         skipped: false,
         offline: false,
         offline_timestamp: null,
-        incognito_mode: false,
+        incognito_mode: incognito,
       });
     }
   }

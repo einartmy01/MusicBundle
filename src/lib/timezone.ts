@@ -1,4 +1,4 @@
-import { COUNTRY_TIME_ZONES } from './countryTimeZones';
+import { COUNTRY_TIME_ZONES, COUNTRY_ZONE_CHOICES } from './countryTimeZones';
 
 /**
  * Time-zone conversion. Spotify stores UTC; stats want the wall-clock time where each play
@@ -13,6 +13,11 @@ export function browserTimeZone(): string {
 /** IANA zone for an ISO 3166 country code, or undefined if unknown (Spotify uses "ZZ" for unknown). */
 export function timeZoneForCountry(country: string | undefined): string | undefined {
   return country ? COUNTRY_TIME_ZONES[country.toUpperCase()] : undefined;
+}
+
+/** Every zone of a country that spans several (US, RU, AU…), for overrides; empty for single-zone countries. */
+export function zoneChoicesFor(country: string): readonly { zone: string; label: string }[] {
+  return COUNTRY_ZONE_CHOICES[country.toUpperCase()] ?? [];
 }
 
 export function isValidTimeZone(zone: string): boolean {

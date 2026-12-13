@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildDataset } from '@/ingest/ingest';
+import { summarize } from '@/ingest/ingest';
 import { makePlay } from '@/testing/makePlay';
 import { applyFilters, DEFAULT_FILTERS, settingsFor } from './filters';
 import { DEFAULT_SETTINGS } from './settings';
 import type { Play } from './types';
 
-const dataset = (plays: Play[]) =>
-  buildDataset([
-    {
-      report: { name: 't', format: 'spotify-extended', formatLabel: 't', records: plays.length, plays: plays.length, dropped: 0 },
-      plays,
-    },
-  ]);
+const dataset = (plays: Play[]) => summarize(plays);
 
 // Mid-month, mid-day timestamps so year boundaries don't matter unless a test is about them.
 const p2024 = makePlay({ endTime: Date.UTC(2024, 5, 15, 12), country: 'NO' });

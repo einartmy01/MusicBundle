@@ -1,6 +1,5 @@
 import { CONTENT_KIND_LABELS } from '@/core/dimensions';
 import type { Filters, RangePreset } from '@/core/filters';
-import { DEFAULT_SETTINGS } from '@/core/settings';
 import type { ContentKind, Dataset } from '@/core/types';
 import { formatCountry, formatDuration } from '@/lib/format';
 import { DAY_MS, dayKey } from '@/lib/time';
@@ -32,13 +31,16 @@ export function FilterBar({
   dataset,
   filters,
   onChange,
+  thresholdMs,
 }: {
   dataset: Dataset;
   filters: Filters;
   onChange: (next: Filters) => void;
+  /** The count threshold from Settings, which the checkbox switches on and off. */
+  thresholdMs: number;
 }) {
   const years = [...dataset.years].reverse();
-  const thresholdSeconds = Math.round(DEFAULT_SETTINGS.countThresholdMs / 1000);
+  const thresholdSeconds = Math.round(thresholdMs / 1000);
   const kindsPresent = KINDS.filter((k) => dataset.capabilities.has(k));
   const { range } = filters;
   const bounds = dataset.localRange
@@ -130,17 +132,19 @@ export function FilterBar({
         </fieldset>
       )}
 
-      <label
-        className="checkbox"
-        title="Listening time always includes every play. This only affects counts: streams, unique artists and tracks."
-      >
-        <input
-          type="checkbox"
-          checked={filters.countThreshold}
-          onChange={(e) => onChange({ ...filters, countThreshold: e.target.checked })}
-        />
-        Count only plays of {thresholdSeconds} s or more
-      </label>
+      {thresholdSeconds > 0 && (
+        <label
+          className="checkbox"
+          title="Listening time always includes every play. This only affects counts: streams, unique artists and tracks."
+        >
+          <input
+            type="checkbox"
+            checked={filters.countThreshold}
+            onChange={(e) => onChange({ ...filters, countThreshold: e.target.checked })}
+          />
+          Count only plays of {thresholdSeconds} s or more
+        </label>
+      )}
     </div>
   );
 }

@@ -6,23 +6,25 @@
 
 ## 1. Goal
 
-A dashboard that turns Spotify listening-history exports (JSON) into stats and charts: how much
-you listen, to what, when, and how. It runs entirely in the browser. Files are read locally and
-never uploaded.
+A dashboard that turns Spotify listening-history exports (the zip, or the JSON files in it) into
+stats and charts: how much you listen, to what, when, and how. It runs entirely in the browser.
+Files are read locally and never uploaded.
 
 **Principles**
 
 1. **Normalize early.** Every input format becomes one `Play` type at the ingest boundary.
    Nothing after ingest knows or cares which export a play came from.
 2. **Pure core, thin UI.** Parsing, filtering and stat computation are plain TypeScript
-   functions (no React, no DOM). They are unit-testable, and they can move into a Web Worker
-   unchanged.
+   functions (no React, no DOM). They are unit-testable, and ingest already runs unchanged in a
+   Web Worker.
 3. **Registries, not wiring.** Input formats, grouping dimensions and dashboard stats are each a
    list in one file. Adding one means one new file plus one line in that list.
 4. **Capability-gated.** Each stat declares the data it needs (`album`, `skipped`, `platform`…).
    If the loaded files lack it, the card says what's missing instead of showing wrong numbers.
 5. **Private by default.** Personal fields (username, IP address, user agent) are dropped during
-   normalization. Real exports belong in the gitignored `data/` folder.
+   normalization; from a zip, only the listening-history files are even opened. What's saved
+   between visits is the normalized plays, in this browser only, with a "Forget my data" button.
+   Real exports belong in the gitignored `data/` folder.
 
 ## 2. Stack and commands
 
@@ -30,9 +32,11 @@ never uploaded.
 |---|---|---|
 | Build / dev server | Vite 8 | Instant reload, no config for TS/JSX |
 | UI | React 19 + TypeScript 7 (strict) | Path alias `@/` → `src/` |
-| Tests | Vitest 5 | Node environment, `TZ=UTC` pinned in `vite.config.ts` |
-| Charts | Own primitives in `src/charts/`; Recharts 3 installed for time series | Stats never import a chart library directly, so it can be swapped out |
-| Styling | Plain CSS + design tokens in `src/styles/theme.css` | Light and dark mode from one token set |
+| Tests | Vitest 5 + Testing Library | Node for pure code, jsdom for components (`*.test.tsx`); `TZ=UTC` pinned in `vite.config.ts` |
+| Charts | Own primitives in `src/charts/`, plain SVG and HTML/CSS | No chart library: the whole app is ~91 KB of JS gzipped |
+| Zip | `fflate` | Only in the ingest worker |
+| Storage | IndexedDB (normalized plays), localStorage (preferences) | Both in this browser only |
+| Styling | Plain CSS + design tokens in `src/styles/theme.css` | Light and dark mode from one token set, plus a theme choice in Settings |
 | Node scripts | `tsx` | This machine's Node is built without TypeScript stripping |
 
 | Command | What it does |
@@ -57,7 +61,9 @@ never uploaded.
 - **Local time where played:** ingest gives every play a `localTime` in the time zone of its
   `conn_country` (DST-aware), so "what did I play at night" means night *where you were*.
   Plays without a country (the account-data export, or `"ZZ"`) use the viewer's own zone.
-  Countries spanning several zones use their most populous one (US → New York, RU → Moscow).
+  Countries spanning several zones use their most populous one (US → New York, RU → Moscow);
+  Settings has a zone picker for each such country in the data, and a "my time zone for every
+  play" mode.
 - Extended records with no track, episode or audiobook metadata are dropped and counted in the load report.
 - `skipped` and `shuffle` can be `null` in older records. They become `undefined` ("unknown"), never `false`.
 - Platform strings changed over the years (`"Android OS 9 API 28 (samsung…)"` vs `"android"`).
@@ -68,40 +74,52 @@ never uploaded.
   twice) are removed. Both cases appear as notes in the load report.
 - Non-history JSON files from the export (`Userdata.json`, `Playlist1.json`…) are listed as
   skipped, not treated as errors.
+- **The whole `my_spotify_data.zip`** can be dropped. Only entries whose file name matches an
+  adapter's `filePattern` are decompressed; the rest (account details, payments…) stay unopened.
+  JSON files are recognized by name, zips by content. A UTF-8 byte-order mark is fine.
 
 ## 4. Architecture
 
 ### Data flow
 
 ```
- File[] ─readFiles()─► RawSource[] ─ingestSource()─► IngestedSource[] ─buildDataset()─► Dataset
- browser only          {name, data}  detect format     {report, plays}   dedupe, resolve     {plays, capabilities,
-                                     normalize, add                      overlap, sort,       range, years, countries,
-                                     local time → Play                   capabilities         files, notes}
-                                                                                                   │
-                                                                                                    │
-     Filters (period, country, content kinds, 30 s toggle) ── applyFilters() ◄────────────────┘
-                                                                         │  filtered Play[]
-                                                                         ▼
-                       STATS registry ──► StatCard ──► compute(plays, ctx) ──► View(result)
-                                          capability gate · error boundary · empty state
+ PAGE (main thread)                          INGEST WORKER (src/worker/ingest.worker.ts)
+                                         │
+ dropped files, ?sample, start-up,       │   readInputs(): zip → only listening files → JSON.parse
+ a time-zone change ── askWorker() ─────►│     → normalizeSource(): detect format, normalize
+                       worker/client.ts  │     → NormalizedSource[] {report, plays}  (kept in memory)
+                                         │            │  ▲
+                                         │     saved ▼  │ restored on start-up
+                                         │       IndexedDB (packed columns, normalized plays only)
+                                         │            │
+                                         │   buildDataset(sources, time-zone options):
+                                         │     dedupe, resolve overlap, localize, sort, summarize
+ Dataset ◄─ unpackPlays() ◄──────────────│── PackedDataset (typed arrays, transferred, not copied)
+   │
+   Filters (period, country, content kinds, count toggle) ── applyFilters() ── filtered Play[]
+                                                                                    │
+   STATS registry ──► StatCard ──► compute(plays, ctx) ──► View(result)  ◄──────────┘
+                      capability gate · error boundary · empty state · table view
 ```
 
-Raw JSON is discarded once each file is normalized (`useDataset` keeps only `IngestedSource[]`),
-so memory holds plays rather than raw records, and adding files later is cheap.
+Raw JSON is dropped as soon as each file is normalized. The worker keeps the normalized sources,
+so a time-zone change only reruns `buildDataset` (no files needed), and "Add files" appends.
+Requests run one at a time, in order. Local times are never saved: they depend on settings.
 
 ### Layers and the dependency rule
 
 ```
-lib      ◄── core ◄── ingest
-  ▲          ▲
-  │          │
-charts ◄── stats ◄── app
+lib      ◄── core ◄── ingest ◄── worker   (its own thread; storage.ts uses IndexedDB)
+  ▲          ▲                     ▲
+  │          │                     │ messages (worker/protocol.ts)
+charts ◄── stats ◄── app ──────────┘ via worker/client.ts
 ```
 
 - **`lib/`, `core/`, `ingest/` and every `stats/*/compute.ts` are pure TypeScript.** No React, no DOM.
 - Only `app/`, `charts/` and `stats/*/View.tsx` / `index.tsx` render.
-- `stats/*` never import Recharts or other chart libraries directly; they go through `charts/`.
+- `app/` imports only *types* from `ingest/`: reading, parsing and saving stay in the worker
+  bundle, out of the page's JavaScript.
+- There is no chart library. Stats draw through `charts/`, which is plain SVG and HTML/CSS.
 
 ### Folder structure
 
@@ -124,13 +142,15 @@ MusicBundle/
     │   ├── capabilities.ts    detect what a dataset contains
     │   ├── dimensions.ts      ways to group plays: artist, track, album, show, platform…
     │   ├── filters.ts         global filters, applyFilters(), settingsFor()
-    │   └── settings.ts        count threshold (30 s), top-N size
+    │   ├── settings.ts        count threshold (30 s), top-N size
+    │   ├── preferences.ts     settings + time-zone options + theme; forgiving parser
+    │   └── packedPlays.ts     plays ⇄ typed-array columns (worker hand-off, saved data)
     ├── lib/                 generic helpers
     │   ├── aggregate.ts       one-pass groupBy, topN
     │   ├── format.ts          ALL number/duration/date formatting
-    │   ├── time.ts            ALL calendar bucketing (takes Play.localTime)
-    │   ├── timezone.ts        UTC → local time where played, cached offsets
-    │   └── countryTimeZones.ts  country → IANA zone (generated)
+    │   ├── time.ts            ALL calendar bucketing (takes Play.localTime), Day/Week/Month periods
+    │   ├── timezone.ts        UTC → local time where played, cached offsets, zone choices
+    │   └── countryTimeZones.ts  country → IANA zone, + every zone of multi-zone countries (generated)
     ├── ingest/              raw JSON → Dataset
     │   ├── formats/
     │   │   ├── types.ts         FormatAdapter interface
@@ -139,8 +159,13 @@ MusicBundle/
     │   │   ├── spotifyExtended.ts
     │   │   └── spotifyBasic.ts  music + podcast adapters
     │   ├── platform.ts        platform string → device family
-    │   ├── ingest.ts          ingestSource() (+ local time), buildDataset(), dedupe, overlap
-    │   └── readFiles.ts       browser File → RawSource
+    │   ├── ingest.ts          normalizeSource(), buildDataset() (dedupe, overlap, local time), summarize()
+    │   └── readFiles.ts       File[] (JSON or zip) → NormalizedSource[], with progress
+    ├── worker/              the ingest worker and its page-side client
+    │   ├── ingest.worker.ts   read, save, restore, relocalize, forget; one request at a time
+    │   ├── protocol.ts        request / response types
+    │   ├── client.ts          askWorker(): one worker per page, unpacks the Dataset
+    │   └── storage.ts         IndexedDB: save / load / forget normalized sources
     ├── stats/               one folder per dashboard stat
     │   ├── types.ts           StatModule, StatContext, defineStat()
     │   ├── registry.ts        STATS: the dashboard, in order
@@ -149,29 +174,37 @@ MusicBundle/
     │   ├── overTime/          per day / week / month, + table.ts (table view)
     │   ├── heatmap/           hour × weekday, + table.ts
     │   ├── streaks/           longest, latest, longest break
+    │   ├── calendar/          GitHub-style day grid per year, + table.ts
     │   ├── firstPlays/        when each top artist was first played, + table.ts
-    │   └── topBy/             factory: top N of any dimension, + table.ts
+    │   ├── skipRate/          overall + per day / week / month (line with gaps), + table.ts
+    │   ├── playModes/         shuffle, offline, private session as a meter list, + table.ts
+    │   ├── reasons/           how plays end (reason_end), plain-language labels, + table.ts
+    │   └── topBy/             factory: top N of any dimension (platform and country too), + table.ts
     ├── charts/              visual primitives used by stat Views (no Play, plain data in)
     │   ├── StatTile.tsx       KpiRow + StatTile
     │   ├── RankedBars.tsx     ranked horizontal bars with hover/focus tooltip
-    │   ├── TimeSeries.tsx     the ONLY Recharts user: columns ≤ 60 points, else line + wash
-    │   ├── Heatmap.tsx        CSS-grid heatmap, --heat-* ramp, arrow-key navigation, legend
+    │   ├── MeterList.tsx      name · meter · figure per row, each ratio against its own whole
+    │   ├── TimeSeries.tsx     SVG: columns ≤ 60 points, else (or form="line") line + wash; null = gap
+    │   ├── Heatmap.tsx        CSS-grid heatmap, --heat-* ramp, arrow keys, legend; holes, compact layout
     │   ├── SpanTimeline.tsx   dot + line per row on a shared time axis
     │   ├── DataTable.tsx      table view (TableData), the accessible twin of each chart
     │   ├── SegmentedControl.tsx  a card's own view switch (Day / Week / Month)
     │   └── timeAxis.ts        time ticks (day → year), snapping, round value ticks
     ├── app/                 React shell
-    │   ├── App.tsx            layout: header, filters, load report, dashboard grid
-    │   ├── useDataset.ts      loaded data state (add files, sample, clear)
+    │   ├── App.tsx            layout: header, settings, filters, load report, dashboard grid
+    │   ├── useDataset.ts      talks to the worker: restore, add files, sample, relocalize, forget
+    │   ├── usePreferences.ts  preferences in localStorage; applies <html data-theme>
+    │   ├── SettingsPanel.tsx  counting, time zones, theme, saved data
     │   ├── StatCard.tsx       card: capability gate, error boundary, empty state
     │   ├── FileDrop.tsx       empty state: drop zone, file picker, sample button
-    │   ├── FilterBar.tsx      period, country, content kinds, 30 s count toggle
-    │   ├── LoadReport.tsx     which files loaded, what was dropped
+    │   ├── LoadProgressBar.tsx  "Reading X · 3 of 12" with a bar
+    │   ├── FilterBar.tsx      period, country, content kinds, count toggle
+    │   ├── LoadReport.tsx     which files loaded, what was dropped, whether it's saved
     │   └── ErrorBoundary.tsx
     ├── dev/
     │   └── generateSample.ts  deterministic fake extended export (seeded)
     ├── testing/
-    │   └── makePlay.ts        test factory
+    │   └── makePlay.ts        test factory (component tests sit next to their component)
     └── styles/
         ├── theme.css          design tokens (light/dark, palette, ramps)
         └── app.css            layout and component styles
@@ -220,6 +253,13 @@ interface FormatAdapter {
 
 // src/core/dimensions.ts: a way to group plays
 interface Dimension { id; label; plural; requires?; key(p): string | undefined; display(p) }
+
+// src/core/preferences.ts: the settings panel, saved in localStorage
+interface Preferences {
+  settings: { countThresholdMs: number; topN: number };   // → StatContext.settings
+  timeZone: { mode: 'played' | 'mine'; overrides: Record<string, string> };  // → buildDataset
+  theme: 'system' | 'light' | 'dark';                     // → <html data-theme>
+}
 ```
 
 ### Conventions
@@ -228,10 +268,26 @@ interface Dimension { id; label; plural; requires?; key(p): string | undefined; 
   happened. Bucket by day, month, year, hour or weekday **only** through `lib/time.ts`, and
   always pass `play.localTime`. Only ingest converts time zones (`lib/timezone.ts`); stats never
   call `Intl` per play.
+- **Time zones are an ingest concern:** the options (`Preferences.timeZone`) reach only
+  `buildDataset`'s localize step. Stats just read `localTime`.
 - **Time vs counts:** listening *time* sums every millisecond. *Counts* (streams, unique
   tracks/artists, play counts in tooltips) include only plays ≥ `settings.countThresholdMs`
-  (30 s, Spotify's rule). The filter-bar toggle sets it to 0. Short plays always stay in the
-  slice, so skip stats keep working with the toggle in either position.
+  (30 s, Spotify's rule, changeable in Settings). The filter-bar toggle sets it to 0. Short
+  plays always stay in the slice, so skip stats keep working with the toggle in either position.
+  The skip rate and "How plays end" count every play, short ones included, and call them
+  *plays*, not *streams*: most skips are short, so the threshold would hide them.
+- **Unknown is not false:** a flag that is `undefined` (older records) is left out of the whole
+  a share is taken of, and the card says how many plays that was. A period with nothing to
+  divide is `null` and drawn as a gap, never as 0%.
+- **Periods:** Day / Week / Month buckets come from `startOfPeriod`, `nextPeriod` and
+  `periodStarts` in `lib/time.ts`; `granularityForDays` picks the default (days ≤ 62, weeks
+  ≤ 366, months beyond). Period names come from `formatLocalPeriod` in `lib/format.ts`.
+- **Preferences** are one object (`core/preferences.ts`) kept in localStorage. `parsePreferences`
+  accepts anything and falls back field by field, so old or hand-edited values never break the app.
+- **Saved data** is normalized plays only, packed into columns (`core/packedPlays.ts`), in
+  IndexedDB (`worker/storage.ts`). Every `NormalizedPlay` field must be listed in
+  `NORMALIZED_FIELDS` (TypeScript insists). A missing optional column reads as undefined, so
+  adding a field needs no migration. Bump `SAVE_VERSION` only for changes old saves can't survive.
 - **Formatting:** only through `lib/format.ts`. Durations: `1,234 h`, `3 h 05 min`, `42 min`.
   Counts: full below 10,000, then compact (`12.9K`). Dates that come from `localTime` use the
   `formatLocal*` functions (they read the date in UTC on purpose); `formatDate` and
@@ -243,9 +299,14 @@ interface Dimension { id; label; plural; requires?; key(p): string | undefined; 
   same filtered slice, so numbers always agree. A control that changes only one card's view
   (e.g. month/week) lives inside that card and does not filter.
 - **Tests:** every `compute.ts` and every adapter has a test. Build plays with `makePlay()`.
-  Use mid-month, mid-day timestamps so local-time bucketing is stable.
+  Use mid-month, mid-day timestamps so local-time bucketing is stable. Component tests are
+  `*.test.tsx` next to the component, start with `// @vitest-environment jsdom` and call
+  `afterEach(cleanup)`. jsdom has no layout, so charts fall back to a 640 px width there.
 - **Performance:** extended histories can reach 500k+ plays. Compute in one pass with Maps
-  (`lib/aggregate.ts`), avoid per-play `Intl` calls, and memoize on the filtered array (`StatCard` already does).
+  (`lib/aggregate.ts`), avoid per-play `Intl` calls, and memoize on the filtered array (`StatCard`
+  already does). Measured with 510k plays (306 MB of JSON, production build, Firefox): loads in
+  3.6 s with the page frozen at most 0.36 s, reloads from IndexedDB in 2.2 s, 13 MB stored.
+  Stats still compute on the main thread; move them to the worker if that ever becomes noticeable.
 
 ### Chart and design conventions
 
@@ -253,15 +314,20 @@ These follow the dataviz guidelines used to build the first cards. When writing 
 load the `dataviz` skill.
 
 - **Pick the form by the job.** Headline numbers → stat tiles. Top-N → ranked horizontal bars,
-  largest first. Trend over time → columns or a single line/area. Hour × weekday → heatmap.
-  Part-to-whole → bars, never pies or donuts.
+  largest first. Trend over time → columns or a single line/area; a *rate* over time is always
+  a line (`form="line"`). Several ratios, each against its own whole → meter list.
+  Hour × weekday → heatmap. Part-to-whole → bars, never pies or donuts.
 - **Color by role, via tokens only** (`src/styles/theme.css`).
   - Single series uses `--accent`.
   - Magnitude uses the sequential blue ramp `--seq-100…700`.
+  - A meter's unfilled track is `--meter-track`, a lighter step of the accent's ramp (light:
+    `seq-100`; dark: `seq-700`, receding into the surface).
   - Categorical `--series-1…8` only when the series *are* the subject, always in fixed order and
     assigned by entity, never by rank. A 9th series folds into "Other" (`--series-other`).
   - Status colors are reserved for state and always paired with an icon and label.
 - **No dual axes.** Two measures of different scale get two charts.
+- **Heavy-tailed magnitudes** (the calendar's hours per day) top the colour scale at the 95th
+  percentile, so one marathon day doesn't wash out the rest; the footnote says where it tops out.
 - **Marks:**
   - Bars ≤ 24 px thick, square at the baseline, 4 px rounded data-end.
   - Lines 2 px.
@@ -359,8 +425,25 @@ Extend `Filters` and `applyFilters()` in `core/filters.ts`, then add a control t
 
 Create `src/charts/<Name>.tsx` with data-only props (no `Play`), styled with tokens in its own
 section of `app.css`. It needs a hover *and* keyboard tooltip (reuse `.tooltip` +
-`.tooltip--anchored`), an accessible label, and the stat using it needs a table view.
-Only `TimeSeries.tsx` imports Recharts; prefer plain HTML/CSS for anything simpler.
+`.tooltip--anchored`), an accessible label, a screen-reader live region for the focused value,
+and the stat using it needs a table view. Use HTML/CSS where it can do the job (bars, grids)
+and SVG for lines and areas (`TimeSeries.tsx` shows the pattern, including measuring the width
+with a ResizeObserver). Add a jsdom test for the keyboard path.
+
+### Add a setting
+
+1. Add the field to `Settings` (`core/settings.ts`, read by stats through `ctx.settings`) or to
+   `Preferences` (`core/preferences.ts`) for things outside stats, with a default.
+2. Validate it in `parsePreferences` and add a test in `preferences.test.ts`.
+3. Add a control to `app/SettingsPanel.tsx`, and a test in `SettingsPanel.test.tsx`.
+
+### Add a field to Play
+
+1. Add it to `Play` in `core/types.ts` and set it in the adapter(s).
+2. List it in `NORMALIZED_FIELDS` in `core/packedPlays.ts`: the type checker refuses to build
+   until you do, so saved data and the worker hand-off never silently drop it.
+3. Older saved data simply lacks the column and reads it as undefined until the files are
+   loaded again.
 
 ## 6. Stats catalog
 
@@ -376,12 +459,13 @@ Only `TimeSeries.tsx` imports Recharts; prefer plain HTML/CSS for anything simpl
 | Listening over time, day/week/month (auto-picked, switchable) | `overTime` | Columns ≤ 60 periods, else line + wash; busiest period and average as text | none | ✅ |
 | When you listen: hour × weekday | `heatmap` | Heatmap, 7-step sequential ramp; busiest hour as text | none | ✅ |
 | Longest and latest streak, longest break, share of days | `streaks` | Stat tiles with date ranges | none | ✅ |
+| Listening calendar: every day of a year | `calendar` | GitHub-style day grid, 7-step ramp topped at the 95th percentile; year switch | none | ✅ |
 | When each top artist was first played | `firstPlays` | Dot (first stream) + line (to last) on a time axis | music | ✅ |
-| Skip rate, overall and over time | `skipRate` | Stat tile + line | skipped | ⏳ Phase 2 |
-| Shuffle use | `shuffle` | Meter / stat tile | shuffle | ⏳ Phase 2 |
-| Platform split | `topBy('platform')` | Ranked bars | platform | ⏳ Phase 2 |
-| How plays end (`reason_end`) | `reasons` | Ranked bars | reason | ⏳ Phase 2 |
-| Countries (where you listened) | `topBy('country')` | Ranked bars | country | ⏳ Phase 2 |
+| Skip rate, overall and per day/week/month (auto-picked, switchable) | `skipRate` | Stat tile + line, gaps where nothing was played | skipped | ✅ |
+| Listening modes: shuffle, offline, private session (share of listening time) | `playModes` | Meter list | shuffle (offline, incognito rows when present) | ✅ |
+| Platform split | `topBy('platform')` | Ranked bars | platform | ✅ |
+| How plays end (`reason_end`), in plain language | `reasons` | Ranked bars, by plays | reason | ✅ |
+| Countries (where you listened) | `topBy('country')` | Ranked bars | country | ✅ |
 
 Everything without a "Needs" beyond music/podcast also works with the account-data export, but
 only for the last year it covers.
@@ -405,7 +489,7 @@ only for the last year it covers.
 
 ### Phase 1: Time and habits ✅
 
-- [x] `charts/TimeSeries`: Recharts wrapper (columns or line + wash, tooltip, hairline grid, round ticks)
+- [x] `charts/TimeSeries`: columns or line + wash, tooltip, hairline grid, round ticks (Recharts then; plain SVG since Phase 3)
 - [x] Table-view toggle on chart cards (accessible twin of every chart, top lists included)
 - [x] Listening over time with day/week/month switch (auto: days for a trip, weeks for a year, months beyond)
 - [x] `charts/Heatmap`: CSS grid, sequential ramp (flipped anchor in dark), tooltip, arrow keys, scale legend
@@ -415,27 +499,34 @@ only for the last year it covers.
 - [x] Custom date range in the period filter; with a country selected it starts on that visit's dates
 - [x] 84 tests
 
-### Phase 2: Extended-only insights
+### Phase 2: Extended-only insights ✅
 
-- [ ] Skip rate, overall and over time
-- [ ] Shuffle share
-- [ ] Platform split
-- [ ] `reason_end` breakdown; offline and incognito share; countries
+- [x] Skip rate, overall and over time (Day/Week/Month like "Listening over time"; periods
+      without plays are gaps, not 0%)
+- [x] Shuffle share, with offline and private-session share in the same card (`charts/MeterList`)
+- [x] Platform split
+- [x] `reason_end` breakdown; offline and incognito share; countries
+- [x] `TimeSeries`: `null` values leave a gap; `form="line"` for rates
+- [x] `incognito` capability; the sample has a private-session week
+- [x] 163 tests
 
-### Phase 3: Quality and scale
+### Phase 3: Quality and scale ✅
 
-- [ ] Accept `my_spotify_data.zip` directly (e.g. `fflate`), picking files by `FormatAdapter.filePattern`
-- [ ] Move read + ingest into a Web Worker with a progress indicator (500k+ plays)
-- [ ] Keep normalized plays in IndexedDB between visits, with a "Forget my data" button
-- [ ] Settings panel: count threshold value, top-N size
-- [ ] Time-zone options: "where played" (default) or "my zone", and a zone override per
-      multi-zone country (e.g. US → Los Angeles). Both only change `localize()` in ingest
-- [ ] Theme toggle (tokens already support `<html data-theme>`)
-- [ ] Bundle size: Recharts makes the JS ~210 KB gzipped (Vite warns >500 KB raw). Lazy-load
-      `TimeSeries`, or replace it with plain SVG if it stays the only Recharts chart
-- [ ] Calendar heatmap (GitHub-style, one cell per day) under the streaks
-- [ ] Component tests (Testing Library + jsdom) for the card shell and filters
-- [ ] Linting (ESLint or Biome) once there is more than one contributor
+- [x] Accept `my_spotify_data.zip` directly (`fflate`), picking files by `FormatAdapter.filePattern`;
+      the other entries are never decompressed
+- [x] Read + ingest in a Web Worker with a progress bar ("Reading X · 3 of 12"); 510k plays
+      load in 3.6 s with the page frozen at most 0.36 s
+- [x] Normalized plays kept in IndexedDB between visits (packed columns, ~13 MB for 510k plays),
+      "Forget my data" removes the database entirely
+- [x] Settings panel: count threshold (0–120 s), top-N size (5–50)
+- [x] Time-zone options: "where played" (default) or "my time zone", plus a zone picker for each
+      multi-zone country in the data (US → Los Angeles…). Changing them reruns only `buildDataset`
+- [x] Theme: System / Light / Dark, applied before first paint
+- [x] Bundle size: Recharts replaced with a plain-SVG `TimeSeries`; JS 715 → 286 KB (91 KB gzipped)
+- [x] Calendar heatmap (GitHub-style, one cell per day, year switch) under the streaks
+- [x] Component tests (Testing Library + jsdom): card shell, filter bar, settings panel,
+      time series, heatmap
+- [x] 142 tests
 
 ### Ideas / backlog
 
@@ -447,6 +538,8 @@ only for the last year it covers.
 - Export a card as PNG
 - More services via new adapters: Last.fm scrobbles, Apple Music, YouTube Music
 - Deploy as a static site (GitHub Pages, Netlify). It's fully client-side already
+- Linting (ESLint or Biome) once there is more than one contributor
+- Compute stats in the worker too, if the main thread ever feels slow on huge histories
 
 ## 8. Decisions
 
@@ -459,6 +552,8 @@ Settled with the project owner. Revisit only if they change their mind.
 | Count threshold | 30 s by default (Spotify's rule), with a filter-bar toggle to count every play. |
 | Podcasts | Included in totals by default; the Include checkboxes turn them on and off. |
 | Discovery rate | Not wanted; dropped from the ideas list. |
+| Saved data | Loaded files are saved automatically, in this browser only (IndexedDB), as normalized plays. "Forget my data" in the header and in Settings. The sample is never saved. |
+| Charts | No chart library: every chart is our own SVG or HTML/CSS (smaller, and one look throughout). |
 
 ### Still open
 

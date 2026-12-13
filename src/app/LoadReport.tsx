@@ -1,8 +1,15 @@
 import type { Dataset } from '@/core/types';
 import { formatDate, formatInt } from '@/lib/format';
+import type { SaveState } from '@/worker/protocol';
+
+const SAVE_LABEL: Record<SaveState, string> = {
+  saved: ' · Saved in this browser',
+  sample: '',
+  failed: ' · Not saved (the browser refused)',
+};
 
 /** Collapsible "what got loaded" panel, so it's always clear which files fed the numbers. */
-export function LoadReport({ dataset }: { dataset: Dataset }) {
+export function LoadReport({ dataset, saved }: { dataset: Dataset; saved: SaveState | null }) {
   const used = dataset.files.filter((f) => f.format !== null);
   const range = dataset.range
     ? ` · ${formatDate(dataset.range.start)} – ${formatDate(dataset.range.end)}`
@@ -14,6 +21,7 @@ export function LoadReport({ dataset }: { dataset: Dataset }) {
         {formatInt(dataset.plays.length)} plays from {used.length} of {dataset.files.length}{' '}
         {dataset.files.length === 1 ? 'file' : 'files'}
         {range}
+        {saved && SAVE_LABEL[saved]}
       </summary>
       <table className="table">
         <thead>

@@ -17,7 +17,8 @@ describe('generateSampleExtended', () => {
     expect(report.format).toBe('spotify-extended');
     expect(report.plays + report.dropped).toBe(records.length);
     expect(report.plays).toBeGreaterThan(1000);
-    for (const cap of ['music', 'podcast', 'album', 'skipped', 'shuffle', 'platform', 'country'] as const) {
+    const caps = ['music', 'podcast', 'album', 'skipped', 'shuffle', 'platform', 'country', 'reason', 'offline', 'incognito'] as const;
+    for (const cap of caps) {
       expect(ds.capabilities.has(cap), cap).toBe(true);
     }
   });

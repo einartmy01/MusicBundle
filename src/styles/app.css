@@ -401,7 +401,7 @@ p {
   font-size: 12px;
 }
 
-/* Positioned next to the mark it describes (HTML charts; Recharts positions its own). */
+/* Positioned next to the mark it describes. */
 .tooltip--anchored {
   position: absolute;
   z-index: 10;
@@ -435,6 +435,11 @@ p {
   gap: 12px;
   margin-bottom: 8px;
   font-size: 13px;
+}
+
+/* Headline tiles above a chart (skip rate): keep the chart's own toolbar visibly apart. */
+.kpi-row + .card-toolbar {
+  margin-top: 20px;
 }
 
 .card__footnote {
@@ -511,20 +516,140 @@ p {
   white-space: nowrap;
 }
 
-/* ---------- Time series (Recharts) ---------- */
+/* ---------- Time series (plain SVG) ---------- */
 
 .timeseries {
-  font-size: 12px;
+  position: relative;
+  outline: none;
+  border-radius: 4px;
 }
 
-.timeseries .recharts-surface:focus {
+.timeseries:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.timeseries svg {
+  display: block;
+  overflow: visible;
+}
+
+.timeseries__tick {
+  fill: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeseries__grid {
+  stroke: var(--gridline);
+  stroke-width: 1;
+}
+
+.timeseries__baseline {
+  stroke: var(--baseline);
+  stroke-width: 1;
+}
+
+.timeseries__wash {
+  fill: var(--hover-wash);
+}
+
+.timeseries__bar {
+  fill: var(--accent);
+}
+
+.timeseries__bar[data-active] {
+  fill: var(--accent-hover);
+}
+
+.timeseries__line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.timeseries__area {
+  fill: var(--accent);
+  fill-opacity: 0.1;
+}
+
+.timeseries__crosshair {
+  stroke: var(--baseline);
+  stroke-width: 1;
+}
+
+.timeseries__dot {
+  fill: var(--accent);
+  stroke: var(--surface-1);
+  stroke-width: 2;
+}
+
+.timeseries__point {
+  fill: var(--accent);
+}
+
+.timeseries__tooltip {
+  top: 0;
+}
+
+/* ---------- Meter list (several ratios, each against its own whole) ---------- */
+
+.meters {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.meters__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(5rem, 8rem) minmax(0, 1fr) 3rem;
+  align-items: center;
+  column-gap: 12px;
+  padding: 8px 6px;
+  border-radius: 6px;
   outline: none;
 }
 
-.timeseries .recharts-wrapper:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.meters__row[data-active] {
+  background: var(--hover-wash);
+}
+
+.meters__row:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.meters__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Same-ramp track: the whole bar reads as one scale, 0 to 100%. */
+.meters__track {
+  height: 8px;
   border-radius: 4px;
+  background: var(--meter-track);
+  overflow: hidden;
+}
+
+.meters__fill {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+
+.meters__row[data-active] .meters__fill {
+  background: var(--accent-hover);
+}
+
+.meters__value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- Heatmap ---------- */
@@ -560,6 +685,10 @@ p {
   height: 22px;
   border-radius: 3px;
   background: var(--heat-0);
+}
+
+.heatmap__hole {
+  height: 22px;
 }
 
 .heatmap__cell[data-active] {
@@ -621,6 +750,34 @@ p {
 .heatmap__cell[data-step='5'], .heatmap__swatch[data-step='5'] { background: var(--heat-5); }
 .heatmap__cell[data-step='6'], .heatmap__swatch[data-step='6'] { background: var(--heat-6); }
 .heatmap__cell[data-step='7'], .heatmap__swatch[data-step='7'] { background: var(--heat-7); }
+
+/* Compact: square cells up to 18px that shrink with the card, month labels on top (the calendar). */
+.heatmap--compact .heatmap__grid {
+  justify-content: start;
+}
+
+.heatmap--compact .heatmap__cell,
+.heatmap--compact .heatmap__hole {
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 2px;
+}
+
+/* Zero line height: labels sit centred on their row without making it taller than the cells. */
+.heatmap--compact .heatmap__row-label {
+  font-size: 11px;
+  line-height: 0;
+}
+
+.heatmap--compact .heatmap__col-label {
+  padding: 0 0 4px;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.heatmap--compact .heatmap__cell[data-active] {
+  box-shadow: 0 0 0 1.5px var(--text-primary);
+}
 
 /* ---------- Span timeline (first plays) ---------- */
 
@@ -729,4 +886,143 @@ p {
   color: var(--text-secondary);
   font-size: 12px;
   white-space: nowrap;
+}
+
+/* ---------- Loading, errors ---------- */
+
+.load-progress {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  min-width: 220px;
+  margin-top: 8px;
+}
+
+.app-header__actions .load-progress {
+  justify-items: start;
+  margin: 0;
+}
+
+.load-progress__bar {
+  width: 100%;
+  max-width: 320px;
+  height: 6px;
+  appearance: none;
+  border: 0;
+  border-radius: 3px;
+  background: var(--gridline);
+  color: var(--accent);
+  overflow: hidden;
+}
+
+.load-progress__bar::-webkit-progress-bar {
+  background: var(--gridline);
+}
+
+.load-progress__bar::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.load-progress__bar::-moz-progress-bar {
+  background: var(--accent);
+}
+
+.load-progress__label {
+  color: var(--text-secondary);
+  font-size: 12px;
+  max-width: 40ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-starting {
+  margin: 96px auto;
+  text-align: center;
+}
+
+.app-error {
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--status-critical);
+  color: var(--text-primary);
+}
+
+/* ---------- Settings panel ---------- */
+
+.settings {
+  margin-bottom: 24px;
+  padding: 16px 20px 20px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.settings__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.settings__title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.settings__groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px 32px;
+}
+
+.settings__group {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.settings__group legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.settings__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings__row select {
+  font: inherit;
+  max-width: 60%;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--text-primary);
+}
+
+.settings__radio {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.settings__hint {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.settings__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }

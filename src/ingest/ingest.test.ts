@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ingest } from './ingest';
+import { buildDataset, ingest, normalizeSource, summarize } from './ingest';
 
 const extended = (ts: string, track = 'Song') => ({
   ts,
@@ -85,7 +85,7 @@ describe('ingest', () => {
           ],
         },
       ],
-      { fallbackTimeZone: 'Asia/Tokyo' },
+      { viewerTimeZone: 'Asia/Tokyo' },
     );
     const byTrack = Object.fromEntries(ds.plays.map((p) => [p.trackName, p]));
     expect(byTrack.Rome).toMatchObject({ timeZone: 'Europe/Rome', localTime: Date.UTC(2026, 6, 1, 23, 30) });
@@ -103,5 +103,51 @@ describe('ingest', () => {
     expect(bas.capabilities.has('music')).toBe(true);
     expect(bas.capabilities.has('album')).toBe(false);
     expect(bas.capabilities.has('skipped')).toBe(false);
+  });
+
+  describe('time-zone options', () => {
+    const tripData = [
+      { ...extended('2026-07-01T21:30:00Z', 'Rome'), conn_country: 'IT' },
+      { ...extended('2026-07-01T21:30:00Z', 'LA'), conn_country: 'US' },
+    ];
+    const parts = [normalizeSource({ name: 'e.json', data: tripData })];
+    const byTrack = (ds: ReturnType<typeof buildDataset>) => Object.fromEntries(ds.plays.map((p) => [p.trackName, p]));
+
+    it("uses a country's most populous zone by default, and names it in a note", () => {
+      const ds = buildDataset(parts, { viewerTimeZone: 'Europe/Oslo' });
+      expect(byTrack(ds).LA).toMatchObject({ timeZone: 'America/New_York', localTime: Date.UTC(2026, 6, 1, 17, 30) });
+      expect(ds.notes.join(' ')).toMatch(/United States: New York time.*change it under Settings/);
+    });
+
+    it('applies a per-country override', () => {
+      const ds = buildDataset(parts, {
+        viewerTimeZone: 'Europe/Oslo',
+        timeZone: { mode: 'played', overrides: { US: 'America/Los_Angeles' } },
+      });
+      expect(byTrack(ds).LA).toMatchObject({ timeZone: 'America/Los_Angeles', localTime: Date.UTC(2026, 6, 1, 14, 30) });
+      expect(ds.notes.join(' ')).toMatch(/United States: Los Angeles time/);
+    });
+
+    it("puts every play on the viewer's clock in 'mine' mode", () => {
+      const ds = buildDataset(parts, { viewerTimeZone: 'Asia/Tokyo', timeZone: { mode: 'mine', overrides: {} } });
+      for (const p of ds.plays) expect(p).toMatchObject({ timeZone: 'Asia/Tokyo', localTime: Date.UTC(2026, 6, 2, 6, 30) });
+      expect(ds.notes).toContain('Hours and days use your time zone (Asia/Tokyo) for every play, wherever it happened.');
+      // The country filter still works: the plays keep their country.
+      expect(ds.countries.map((c) => c.code).sort()).toEqual(['IT', 'US']);
+    });
+
+    it('leaves the normalized sources untouched, so they can be re-localized', () => {
+      buildDataset(parts, { timeZone: { mode: 'mine', overrides: {} } });
+      expect('localTime' in parts[0]!.plays[0]!).toBe(false);
+    });
+  });
+
+  it('summarize: dataset facts for already-localized plays', () => {
+    const ds = summarize([
+      { ...ingest([{ name: 'a', data: extended('2025-12-31T23:30:00Z') }]).plays[0]!, country: 'NO', localTime: Date.UTC(2026, 0, 1, 0, 30) },
+    ]);
+    expect(ds.years).toEqual([2026]);
+    expect(ds.countries).toMatchObject([{ code: 'NO' }]);
+    expect(ds.notes).toEqual([]);
   });
 });

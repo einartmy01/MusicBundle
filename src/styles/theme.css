@@ -54,6 +54,9 @@
   --heat-6: #1757ac;
   --heat-7: #0e3d7e;
 
+  /* Meter: the unfilled track is a lighter step of the fill's (accent) ramp */
+  --meter-track: #cce3fd;
+
   /* Status: reserved, always with icon + label, never a series color */
   --status-good: #0aac23;
   --status-warning: #fbb315;
@@ -92,6 +95,7 @@
     --heat-5: #6aabf1;
     --heat-6: #9dc8f7;
     --heat-7: #cce3fd;
+    --meter-track: #0e3d7e;
   }
 }
 
@@ -125,4 +129,5 @@
   --heat-5: #6aabf1;
   --heat-6: #9dc8f7;
   --heat-7: #cce3fd;
+  --meter-track: #0e3d7e;
 }

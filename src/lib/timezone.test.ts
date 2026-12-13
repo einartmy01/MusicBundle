@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { localHour, localWeekday } from './time';
-import { localTimeFor, timeZoneForCountry, zoneOffsetMs } from './timezone';
+import { isValidTimeZone, localTimeFor, timeZoneForCountry, zoneChoicesFor, zoneOffsetMs } from './timezone';
 
 const HOUR = 3_600_000;
 
@@ -41,5 +41,25 @@ describe('timeZoneForCountry', () => {
     expect(timeZoneForCountry('US')).toBe('America/New_York');
     expect(timeZoneForCountry('ZZ')).toBeUndefined();
     expect(timeZoneForCountry(undefined)).toBeUndefined();
+  });
+});
+
+describe('zoneChoicesFor', () => {
+  it('lists every zone of a multi-zone country, built-in default included', () => {
+    const us = zoneChoicesFor('US');
+    expect(us.map((c) => c.zone)).toContain('America/Los_Angeles');
+    expect(us.map((c) => c.zone)).toContain(timeZoneForCountry('US'));
+    expect(us.find((c) => c.zone === 'America/Los_Angeles')?.label).toBe('Los Angeles: Pacific');
+  });
+
+  it('is empty for single-zone countries', () => {
+    expect(zoneChoicesFor('NO')).toEqual([]);
+    expect(zoneChoicesFor('it')).toEqual([]);
+  });
+
+  it('only offers zones this runtime understands', () => {
+    for (const code of ['US', 'RU', 'AU', 'BR', 'CA', 'MX']) {
+      for (const { zone } of zoneChoicesFor(code)) expect(isValidTimeZone(zone), zone).toBe(true);
+    }
   });
 });

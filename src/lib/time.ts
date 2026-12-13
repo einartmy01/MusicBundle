@@ -67,6 +67,42 @@ export function addMonths(monthStart: number, n: number): number {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1);
 }
 
+/** The period length of a time series: one point per day, week (Monday start) or month. */
+export type Granularity = 'day' | 'week' | 'month';
+
+/** Midnight that starts the day, week or month containing `local`. */
+export function startOfPeriod(local: number, granularity: Granularity): number {
+  switch (granularity) {
+    case 'day':
+      return startOfDay(local);
+    case 'week':
+      return startOfWeek(local);
+    case 'month':
+      return startOfMonth(local);
+  }
+}
+
+/** Start of the period after the one that starts at `start`. */
+export function nextPeriod(start: number, granularity: Granularity): number {
+  if (granularity === 'month') return addMonths(start, 1);
+  return start + (granularity === 'week' ? 7 : 1) * DAY_MS;
+}
+
+/** Start of every period from the one containing `first` to the one containing `last`, gaps included. */
+export function periodStarts(first: number, last: number, granularity: Granularity): number[] {
+  const out: number[] = [];
+  const end = startOfPeriod(last, granularity);
+  for (let t = startOfPeriod(first, granularity); t <= end; t = nextPeriod(t, granularity)) out.push(t);
+  return out;
+}
+
+/** The granularity that reads best for a span of `days` calendar days: days for a trip, weeks for a year, months beyond. */
+export function granularityForDays(days: number): Granularity {
+  if (days <= 62) return 'day';
+  if (days <= 366) return 'week';
+  return 'month';
+}
+
 /** "YYYY-MM-DD" → midnight that day, or undefined if malformed. Inverse of dayKey. */
 export function parseDayKey(key: string): number | undefined {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);

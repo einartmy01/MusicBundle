@@ -7,6 +7,12 @@ import { computeHeatmap } from './heatmap/compute';
 import { heatmapTable } from './heatmap/table';
 import { computeOverTime } from './overTime/compute';
 import { overTimeTable } from './overTime/table';
+import { computePlayModes } from './playModes/compute';
+import { playModesTable } from './playModes/table';
+import { computeReasons } from './reasons/compute';
+import { reasonsTable } from './reasons/table';
+import { computeSkipRate } from './skipRate/compute';
+import { skipRateTable } from './skipRate/table';
 import { computeTop } from './topBy/compute';
 import { topTable } from './topBy/table';
 
@@ -44,5 +50,44 @@ describe('table views', () => {
   it('first plays: dates and first track', () => {
     const t = firstPlaysTable(computeFirstPlays(plays, 10, 30_000));
     expect(t.rows[0]).toEqual(['A', 'Jan 5, 2026', 'x', 'Jan 5, 2026', '1 h 00 min']);
+  });
+
+  it('skip rate: one row per period, a dash where nothing was played', () => {
+    const flagged = [
+      makePlay({ endTime: Date.UTC(2026, 0, 5, 12), skipped: true }),
+      makePlay({ endTime: Date.UTC(2026, 0, 6, 12), skipped: false }),
+      makePlay({ endTime: Date.UTC(2026, 2, 2, 12), skipped: false }),
+    ];
+    const t = skipRateTable(computeSkipRate(flagged), 'month');
+    expect(t.columns.map((c) => c.label)).toEqual(['Month', 'Skip rate', 'Skipped', 'Plays']);
+    expect(t.rows).toEqual([
+      ['January 2026', '50%', '1', '2'],
+      ['February 2026', '–', '0', '0'],
+      ['March 2026', '0%', '0', '1'],
+    ]);
+  });
+
+  it('listening modes: share and hours per mode', () => {
+    const t = playModesTable(
+      computePlayModes([
+        makePlay({ msPlayed: 3_600_000, shuffle: true, offline: false, incognito: false }),
+        makePlay({ msPlayed: 3_600_000, shuffle: false, offline: false, incognito: false }),
+      ]),
+    );
+    expect(t.rows).toEqual([
+      ['Shuffle', '50%', '1.0', '2.0'],
+      ['Offline', '0%', '0.0', '2.0'],
+      ['Private session', '0%', '0.0', '2.0'],
+    ]);
+  });
+
+  it('how plays end: name, code, plays and share', () => {
+    const t = reasonsTable(
+      computeReasons([makePlay({ reasonEnd: 'fwdbtn' }), makePlay({ reasonEnd: 'fwdbtn' }), makePlay({ reasonEnd: 'trackdone' })]),
+    );
+    expect(t.rows).toEqual([
+      ['1', 'Skipped forward', 'fwdbtn', '2', '67%'],
+      ['2', 'Played to the end', 'trackdone', '1', '33%'],
+    ]);
   });
 });

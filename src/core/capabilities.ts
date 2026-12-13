@@ -12,6 +12,7 @@ const DETECTORS: Record<Capability, (p: Play) => boolean> = {
   country: (p) => p.country !== undefined,
   reason: (p) => p.reasonEnd !== undefined || p.reasonStart !== undefined,
   offline: (p) => p.offline !== undefined,
+  incognito: (p) => p.incognito !== undefined,
 };
 
 export function detectCapabilities(plays: readonly Play[]): Set<Capability> {

@@ -1,6 +1,10 @@
+import { calendar } from './calendar';
 import { firstPlays } from './firstPlays';
 import { heatmap } from './heatmap';
 import { overTime } from './overTime';
+import { playModes } from './playModes';
+import { reasons } from './reasons';
+import { skipRate } from './skipRate';
 import { streaks } from './streaks';
 import { summary } from './summary';
 import { topBy } from './topBy';
@@ -15,10 +19,17 @@ export const STATS: readonly AnyStatModule[] = [
   overTime,
   heatmap,
   streaks,
+  calendar,
   topBy('artist'),
   topBy('track'),
   topBy('album'),
   firstPlays,
   topBy('show', { whenMissing: 'hide' }),
   topBy('episode', { whenMissing: 'hide' }),
+  // Extended export only: skip, shuffle, device and country fields.
+  skipRate,
+  playModes,
+  reasons,
+  topBy('platform', { title: 'Platforms' }),
+  topBy('country', { title: 'Countries' }),
 ];

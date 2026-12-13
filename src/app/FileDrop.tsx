@@ -1,14 +1,18 @@
 import { useRef, useState, type DragEvent } from 'react';
+import type { LoadProgress } from '@/ingest/readFiles';
+import { LoadProgressBar } from './LoadProgressBar';
 
-/** Empty state: drop or pick export files, or try the generated sample. */
+/** Empty state: drop or pick the export zip or JSON files, or try the generated sample. */
 export function FileDrop({
   onFiles,
   onSample,
   loading,
+  progress,
 }: {
   onFiles: (files: File[]) => void;
   onSample: () => void;
   loading: boolean;
+  progress: LoadProgress | null;
 }) {
   const [dragging, setDragging] = useState(false);
 
@@ -30,17 +34,21 @@ export function FileDrop({
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
       >
-        <p className="dropzone__title">{loading ? 'Reading files…' : 'Drop your Spotify JSON files here'}</p>
+        <p className="dropzone__title">Drop your Spotify export here</p>
         <p className="dropzone__hint">
-          Streaming_History_Audio_*.json (extended) or StreamingHistory_music_*.json (account data).
-          You can select several files at once.
+          The whole my_spotify_data.zip, or the JSON files inside it: Streaming_History_Audio_*.json
+          (extended) or StreamingHistory_music_*.json (account data).
         </p>
-        <div className="dropzone__actions">
-          <FilePickerButton onFiles={onFiles} label="Choose files" primary />
-          <button type="button" className="button" onClick={onSample}>
-            Try with sample data
-          </button>
-        </div>
+        {loading ? (
+          <LoadProgressBar progress={progress} fallback="Reading files…" />
+        ) : (
+          <div className="dropzone__actions">
+            <FilePickerButton onFiles={onFiles} label="Choose files" primary />
+            <button type="button" className="button" onClick={onSample}>
+              Try with sample data
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="welcome__help">
@@ -50,7 +58,11 @@ export function FileDrop({
           covers your whole history and unlocks every stat (albums, skips, shuffle, devices).{' '}
           <strong>Account data</strong> only covers the last year, with artist, track and time.
         </p>
-        <p>Your files are read in this browser tab and never uploaded anywhere.</p>
+        <p>
+          Your files are read in this browser and never uploaded anywhere. From a zip, only the listening-history
+          files are opened. The plays are saved in this browser so they are here next time; Settings has a button
+          to forget them.
+        </p>
       </div>
     </div>
   );
@@ -78,7 +90,7 @@ export function FilePickerButton({
       <input
         ref={input}
         type="file"
-        accept=".json,application/json"
+        accept=".json,.zip,application/json,application/zip"
         multiple
         hidden
         onChange={(e) => {

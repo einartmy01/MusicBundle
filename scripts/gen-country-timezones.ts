@@ -4,7 +4,8 @@
  *
  * Single-zone countries map exactly. Countries spanning several zones map to the zone where
  * most people live (OVERRIDES below), which is an approximation: a play in Los Angeles is
- * bucketed in New York time. A per-country override setting is on the roadmap.
+ * bucketed in New York time. For those countries the file also lists every zone with zone.tab's
+ * description, so the settings panel can offer a per-country override.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -43,22 +44,42 @@ const OVERRIDES: Record<string, string> = {
 };
 
 const source = process.argv[2] ?? '/usr/share/zoneinfo/zone.tab';
-const zonesByCountry = new Map<string, string[]>();
+const isValid = (zone: string) => {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const zonesByCountry = new Map<string, { zone: string; label: string }[]>();
 for (const line of readFileSync(source, 'utf8').split('\n')) {
   if (!line || line.startsWith('#')) continue;
-  const [code, , zone] = line.split('\t');
+  const [code, , zone, comment] = line.split('\t');
   if (!code || !zone) continue;
-  zonesByCountry.set(code, [...(zonesByCountry.get(code) ?? []), zone]);
+  if (!isValid(zone)) {
+    console.warn(`Skipping ${zone}: not supported by this runtime's Intl`);
+    continue;
+  }
+  const city = zone.slice(zone.lastIndexOf('/') + 1).replaceAll('_', ' ');
+  const label = comment ? `${city}: ${comment}` : city;
+  zonesByCountry.set(code, [...(zonesByCountry.get(code) ?? []), { zone, label }]);
 }
 
 const entries: string[] = [];
+const choices: string[] = [];
+const quote = (s: string) => `'${s.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
 for (const [code, zones] of [...zonesByCountry].sort(([a], [b]) => a.localeCompare(b))) {
-  let zone = zones[0]!;
+  let zone = zones[0]!.zone;
   if (zones.length > 1) {
     const override = OVERRIDES[code];
-    if (!override) throw new Error(`${code} has ${zones.length} zones; add it to OVERRIDES: ${zones.join(', ')}`);
-    if (!zones.includes(override)) throw new Error(`${code}: ${override} is not one of ${zones.join(', ')}`);
+    const names = zones.map((z) => z.zone);
+    if (!override) throw new Error(`${code} has ${zones.length} zones; add it to OVERRIDES: ${names.join(', ')}`);
+    if (!names.includes(override)) throw new Error(`${code}: ${override} is not one of ${names.join(', ')}`);
     zone = override;
+    const list = zones.map((z) => `    { zone: ${quote(z.zone)}, label: ${quote(z.label)} },`).join('\n');
+    choices.push(`  ${code}: [\n${list}\n  ],`);
   }
   entries.push(`  ${code}: '${zone}',`);
 }
@@ -73,6 +94,11 @@ writeFileSync(
 export const COUNTRY_TIME_ZONES: Readonly<Record<string, string>> = {
 ${entries.join('\n')}
 };
+
+/** Every zone of each multi-zone country, in zone.tab order, with zone.tab's description. */
+export const COUNTRY_ZONE_CHOICES: Readonly<Record<string, readonly { zone: string; label: string }[]>> = {
+${choices.join('\n')}
+};
 `,
 );
-console.log(`Wrote ${entries.length} countries to ${out}`);
+console.log(`Wrote ${entries.length} countries (${choices.length} with several zones) to ${out}`);

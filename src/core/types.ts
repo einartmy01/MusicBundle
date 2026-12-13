@@ -75,6 +75,7 @@ export const CAPABILITIES = {
   country: 'Country',
   reason: 'Start and end reasons',
   offline: 'Offline flag',
+  incognito: 'Private session flag',
 } as const;
 
 export type Capability = keyof typeof CAPABILITIES;

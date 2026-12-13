@@ -1,5 +1,7 @@
 /** Display formatting. One place, so every stat writes numbers and durations the same way. */
 
+import type { Granularity } from './time';
+
 const MS_PER_MINUTE = 60_000;
 const MS_PER_HOUR = 3_600_000;
 
@@ -21,6 +23,11 @@ export function formatAxisNumber(n: number): string {
   return Number.isInteger(n) ? formatCount(n) : n.toFixed(1);
 }
 
+/** Axis ticks for percentages given as points (0-100): "0%", "12.5%". */
+export function formatAxisPercent(points: number): string {
+  return `${formatAxisNumber(points)}%`;
+}
+
 /** Long durations in whole hours ("1,234 h"); short ones in hours and minutes ("3 h 05 min", "42 min"). */
 export function formatDuration(ms: number): string {
   if (ms >= 100 * MS_PER_HOUR) return `${integer.format(ms / MS_PER_HOUR)} h`;
@@ -35,6 +42,12 @@ export function formatDuration(ms: number): string {
 export function formatHours(ms: number): string {
   const h = ms / MS_PER_HOUR;
   return h >= 100 ? integer.format(h) : h.toFixed(1);
+}
+
+/** For table cells: "–" for nothing, "<0.1" for a few minutes, else hours to one decimal. */
+export function formatHoursCell(ms: number): string {
+  if (ms <= 0) return '–';
+  return ms < 180_000 ? '<0.1' : formatHours(ms);
 }
 
 /** "≈ 51 days" for very long totals; empty string under two days. */
@@ -95,6 +108,20 @@ export function formatLocalDayMonth(local: number): string {
 /** "Mon, Mar 3, 2025" */
 export function formatLocalWeekdayDate(local: number): string {
   return localWeekdayDate.format(local);
+}
+
+export const GRANULARITY_LABELS: Record<Granularity, string> = { day: 'Day', week: 'Week', month: 'Month' };
+
+/** A period by its local start: "Mon, Mar 3, 2025" / "Week of Mar 3, 2025" / "March 2025". */
+export function formatLocalPeriod(start: number, granularity: Granularity): string {
+  switch (granularity) {
+    case 'day':
+      return formatLocalWeekdayDate(start);
+    case 'week':
+      return `Week of ${formatLocalDate(start)}`;
+    case 'month':
+      return formatLocalMonthLong(start);
+  }
 }
 
 /** "Mar 3 – Apr 18, 2025", or "Dec 28, 2024 – Jan 4, 2025" across years. One day: "Mar 3, 2025". */

@@ -1,7 +1,13 @@
 import type { Play } from '@/core/types';
-import { addMonths, DAY_MS, startOfDay, startOfMonth, startOfWeek } from '@/lib/time';
-
-export type Granularity = 'day' | 'week' | 'month';
+import {
+  addMonths,
+  DAY_MS,
+  granularityForDays,
+  startOfDay,
+  startOfMonth,
+  startOfWeek,
+  type Granularity,
+} from '@/lib/time';
 
 export interface PeriodBucket {
   /** Local midnight that starts the period (day, Monday, or 1st of month). */
@@ -53,10 +59,7 @@ export function computeOverTime(plays: readonly Play[], countThresholdMs: number
 
 /** The granularity that reads best for the slice: days for a trip, weeks for a year, months beyond. */
 export function autoGranularity(result: OverTimeResult): Granularity {
-  const days = result.day.length;
-  if (days <= 62) return 'day';
-  if (days <= 366) return 'week';
-  return 'month';
+  return granularityForDays(result.day.length);
 }
 
 function add(map: Map<number, PeriodBucket>, start: number, ms: number, streams: number) {

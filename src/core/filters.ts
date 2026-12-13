@@ -23,7 +23,7 @@ export interface Filters {
   country: string | null;
   /**
    * When true (default), counts (streams, unique tracks…) only include plays of at least
-   * DEFAULT_SETTINGS.countThresholdMs, like Spotify. When false, every play counts.
+   * Settings.countThresholdMs (30 s, like Spotify, unless changed). When false, every play counts.
    * Listening time always includes everything, and short plays stay in the slice so
    * skip stats keep working.
    */
@@ -37,7 +37,7 @@ export const DEFAULT_FILTERS: Filters = {
   countThreshold: true,
 };
 
-/** Settings as adjusted by the filter row (currently: the count-threshold toggle). */
+/** The user's settings as adjusted by the filter row (currently: the count-threshold toggle). */
 export function settingsFor(filters: Filters, base: Settings = DEFAULT_SETTINGS): Settings {
   return filters.countThreshold ? base : { ...base, countThresholdMs: 0 };
 }

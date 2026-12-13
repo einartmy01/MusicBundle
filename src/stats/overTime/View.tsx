@@ -1,12 +1,12 @@
 import { DataTable } from '@/charts/DataTable';
 import { SegmentedControl } from '@/charts/SegmentedControl';
 import { TimeSeries } from '@/charts/TimeSeries';
-import { formatAxisNumber, formatCount, formatDuration } from '@/lib/format';
-import { HOUR_MS } from '@/lib/time';
+import { formatAxisNumber, formatCount, formatDuration, formatLocalPeriod, GRANULARITY_LABELS } from '@/lib/format';
+import { HOUR_MS, type Granularity } from '@/lib/time';
 import { useState } from 'react';
 import type { StatView } from '../types';
-import { autoGranularity, type Granularity, type OverTimeResult } from './compute';
-import { GRANULARITY_LABELS, overTimeTable, periodLabel } from './table';
+import { autoGranularity, type OverTimeResult } from './compute';
+import { overTimeTable } from './table';
 
 const OPTIONS = (['day', 'week', 'month'] as const).map((value) => ({ value, label: GRANULARITY_LABELS[value] }));
 
@@ -41,14 +41,14 @@ export function OverTimeView({ result, view }: { result: OverTimeResult; view: S
           points={buckets.map((b) => ({
             start: b.start,
             value: b.ms / HOUR_MS,
-            label: periodLabel(b.start, granularity),
+            label: formatLocalPeriod(b.start, granularity),
             valueLabel: formatDuration(b.ms),
             details: `${formatCount(b.streams)} streams`,
           }))}
         />
       )}
       <p className="card__footnote">
-        Busiest {unit}: {periodLabel(busiest.start, granularity)}, {formatDuration(busiest.ms)}. Average{' '}
+        Busiest {unit}: {formatLocalPeriod(busiest.start, granularity)}, {formatDuration(busiest.ms)}. Average{' '}
         {formatDuration(average)} per {unit}.
       </p>
     </>

@@ -1,6 +1,6 @@
 /**
- * User-tunable analysis settings. They live in StatContext so every stat reads
- * the same values. A settings panel can edit these later without touching stats.
+ * User-tunable analysis settings. They live in StatContext so every stat reads the same
+ * values; the settings panel edits them (see preferences.ts) without touching stats.
  */
 export interface Settings {
   /**

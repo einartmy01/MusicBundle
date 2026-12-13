@@ -19,6 +19,10 @@ export function heatStep(value: number, max: number): number {
  * A grid of magnitudes on the sequential ramp (--heat-0…7 tokens, anchored to the surface in
  * both light and dark). No numbers in cells; hover or keyboard focus (arrow keys) shows the
  * value, and the stat's table view has them all.
+ *
+ * `null` values are holes (e.g. calendar days outside the period): drawn blank, skipped by the
+ * arrow keys. Layout 'fill' stretches cells across the card; 'compact' uses square cells of at
+ * most 18px with column labels on top, GitHub-calendar style.
  */
 export function Heatmap({
   values,
@@ -28,19 +32,28 @@ export function Heatmap({
   cell,
   ariaLabel,
   legend,
+  layout = 'fill',
 }: {
-  values: readonly (readonly number[])[];
+  values: readonly (readonly (number | null)[])[];
+  /** Values at or above this get the darkest step. */
   max: number;
+  /** One per row; empty strings for rows that shouldn't carry a label. */
   rowLabels: readonly string[];
   /** One per column; empty strings for columns that shouldn't carry a label. */
   columnLabels: readonly string[];
   cell: (row: number, column: number) => HeatCell;
   ariaLabel: string;
   legend: { low: string; high: string };
+  layout?: 'fill' | 'compact';
 }) {
   const [active, setActive] = useState<[number, number] | null>(null);
   const rows = values.length;
   const columns = values[0]?.length ?? 0;
+  const isHole = (r: number, c: number) => values[r]?.[c] === null;
+  const firstCell = (): [number, number] | null => {
+    for (let c = 0; c < columns; c++) for (let r = 0; r < rows; r++) if (!isHole(r, c)) return [r, c];
+    return null;
+  };
 
   const onKeyDown = (e: KeyboardEvent) => {
     const moves: Record<string, [number, number]> = {
@@ -52,27 +65,51 @@ export function Heatmap({
     const move = moves[e.key];
     if (!move) return;
     e.preventDefault();
-    const [r, c] = active ?? [0, 0];
-    setActive([clamp(r + move[0], rows - 1), clamp(c + move[1], columns - 1)]);
+    const start = active ?? firstCell();
+    if (!start) return;
+    // Step over holes; stay put at the edge.
+    let [r, c] = start;
+    do {
+      r += move[0];
+      c += move[1];
+    } while (r >= 0 && r < rows && c >= 0 && c < columns && isHole(r, c));
+    if (r >= 0 && r < rows && c >= 0 && c < columns) setActive([r, c]);
   };
 
   const activeCell = active ? cell(active[0], active[1]) : null;
+  const compact = layout === 'compact';
+  const axis = (
+    <div className="heatmap__row heatmap__row--axis" role="presentation">
+      <span />
+      {columnLabels.map((label, c) => (
+        <span key={c} className="heatmap__col-label">
+          {label}
+        </span>
+      ))}
+    </div>
+  );
 
   return (
-    <figure className="heatmap" aria-label={ariaLabel}>
+    <figure className={`heatmap heatmap--${layout}`} aria-label={ariaLabel}>
       <div
         className="heatmap__grid"
-        style={{ gridTemplateColumns: `3rem repeat(${columns}, minmax(0, 1fr))` }}
+        style={{
+          gridTemplateColumns: compact
+            ? `2.25rem repeat(${columns}, minmax(0, 18px))`
+            : `3rem repeat(${columns}, minmax(0, 1fr))`,
+        }}
         tabIndex={0}
         onKeyDown={onKeyDown}
-        onFocus={() => setActive((a) => a ?? [0, 0])}
+        onFocus={() => setActive((a) => a ?? firstCell())}
         onBlur={() => setActive(null)}
         onPointerLeave={() => setActive(null)}
       >
+        {compact && axis}
         {values.map((row, r) => (
-          <div key={rowLabels[r]} className="heatmap__row" role="presentation">
+          <div key={r} className="heatmap__row" role="presentation">
             <span className="heatmap__row-label">{rowLabels[r]}</span>
             {row.map((value, c) => {
+              if (value === null) return <span key={c} className="heatmap__hole" />;
               const isActive = active?.[0] === r && active[1] === c;
               const align = c < 4 ? 'start' : c >= columns - 4 ? 'end' : 'center';
               return (
@@ -95,14 +132,7 @@ export function Heatmap({
             })}
           </div>
         ))}
-        <div className="heatmap__row heatmap__row--axis" role="presentation">
-          <span />
-          {columnLabels.map((label, c) => (
-            <span key={c} className="heatmap__col-label">
-              {label}
-            </span>
-          ))}
-        </div>
+        {!compact && axis}
       </div>
 
       <figcaption className="heatmap__legend">
@@ -118,8 +148,4 @@ export function Heatmap({
       </p>
     </figure>
   );
-}
-
-function clamp(n: number, max: number): number {
-  return Math.max(0, Math.min(max, n));
 }
