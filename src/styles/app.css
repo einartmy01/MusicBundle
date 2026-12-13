@@ -1,0 +1,732 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+.muted {
+  color: var(--text-secondary);
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- App frame ---------- */
+
+.app {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.app-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.app-header__title {
+  font-size: 22px;
+  font-weight: 650;
+}
+
+.app-header__subtitle {
+  color: var(--text-secondary);
+}
+
+.app-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Controls ---------- */
+
+.button {
+  font: inherit;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--hover-wash);
+}
+
+.button--primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.button--primary:hover {
+  background: var(--accent-hover);
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 12px;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.field__label {
+  color: var(--text-secondary);
+  padding: 0;
+  float: left;
+}
+
+.field select {
+  font: inherit;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--text-primary);
+}
+
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+}
+
+/* ---------- Welcome / dropzone ---------- */
+
+.welcome {
+  display: grid;
+  gap: 24px;
+  max-width: 720px;
+  margin: 48px auto;
+}
+
+.dropzone {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  text-align: center;
+  padding: 48px 24px;
+  border: 2px dashed var(--baseline);
+  border-radius: 16px;
+  background: var(--surface-1);
+}
+
+.dropzone[data-dragging] {
+  border-color: var(--accent);
+  background: var(--hover-wash);
+}
+
+.dropzone__title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.dropzone__hint {
+  color: var(--text-secondary);
+  max-width: 48ch;
+}
+
+.dropzone__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.welcome__help {
+  display: grid;
+  gap: 8px;
+  color: var(--text-secondary);
+}
+
+.welcome__help h2 {
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+/* ---------- Load report ---------- */
+
+.load-report {
+  margin-bottom: 16px;
+  color: var(--text-secondary);
+}
+
+.load-report summary {
+  cursor: pointer;
+}
+
+.load-report[open] {
+  padding: 12px 16px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.load-report p {
+  margin-top: 8px;
+}
+
+.table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.table th,
+.table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--gridline);
+  text-align: left;
+}
+
+.table th {
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.table .num {
+  text-align: right;
+}
+
+/* ---------- Dashboard grid & cards ---------- */
+
+.dashboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 20px 20px;
+  min-width: 0;
+}
+
+.card--wide {
+  grid-column: span 2;
+}
+
+.card--full {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 800px) {
+  .card--wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.card__header {
+  margin-bottom: 12px;
+}
+
+.card__title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.card__description {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.card__notice {
+  color: var(--text-secondary);
+}
+
+.card__error {
+  color: var(--status-critical);
+}
+
+/* ---------- Stat tiles ---------- */
+
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px 24px;
+}
+
+.stat-tile__label {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.stat-tile__value {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.stat-tile__sub {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+/* ---------- Ranked bars ---------- */
+
+.ranked {
+  --ranked-value-room: 4rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.ranked__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  grid-template-areas:
+    'rank label'
+    '.    plot';
+  column-gap: 4px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  outline: none;
+}
+
+.ranked__row[data-active] {
+  background: var(--hover-wash);
+}
+
+.ranked__row:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.ranked__rank {
+  grid-area: rank;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ranked__label {
+  grid-area: label;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ranked__sublabel {
+  color: var(--text-secondary);
+}
+
+.ranked__plot {
+  grid-area: plot;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 14px;
+}
+
+/* Thin bar, square at the baseline, 4px rounded data-end. */
+.ranked__bar {
+  height: 10px;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+
+.ranked__row[data-active] .ranked__bar {
+  background: var(--accent-hover);
+}
+
+.ranked__value {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- Tooltip: value leads, label follows ---------- */
+
+.tooltip {
+  display: grid;
+  gap: 2px;
+  min-width: 160px;
+  max-width: 300px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  font-size: 14px;
+  line-height: 1.4;
+  pointer-events: none;
+  white-space: normal;
+}
+
+.tooltip__value {
+  font-weight: 600;
+}
+
+.tooltip__label,
+.tooltip__details {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+/* Positioned next to the mark it describes (HTML charts; Recharts positions its own). */
+.tooltip--anchored {
+  position: absolute;
+  z-index: 10;
+}
+
+.tooltip--row {
+  left: 1.75rem;
+  bottom: calc(100% - 2px);
+}
+
+/* ---------- Card chrome for charts ---------- */
+
+.card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.button--small {
+  padding: 3px 10px;
+  font-size: 12px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.card-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.card__footnote {
+  margin-top: 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--hover-wash);
+  border: 1px solid var(--border);
+}
+
+.segmented__option {
+  font: inherit;
+  font-size: 12px;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.segmented__option[aria-pressed='true'] {
+  background: var(--surface-1);
+  color: var(--text-primary);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.field input[type='date'] {
+  font: inherit;
+  padding: 3px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--text-primary);
+}
+
+/* ---------- Data table (table view of a chart) ---------- */
+
+.data-table {
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--gridline);
+  border-radius: 8px;
+}
+
+.data-table .table {
+  margin: 0;
+  font-size: 13px;
+}
+
+.data-table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-1);
+}
+
+.data-table td,
+.data-table th {
+  white-space: nowrap;
+}
+
+/* ---------- Time series (Recharts) ---------- */
+
+.timeseries {
+  font-size: 12px;
+}
+
+.timeseries .recharts-surface:focus {
+  outline: none;
+}
+
+.timeseries .recharts-wrapper:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ---------- Heatmap ---------- */
+
+.heatmap {
+  margin: 0;
+}
+
+.heatmap__grid {
+  display: grid;
+  gap: 2px;
+  outline: none;
+  border-radius: 4px;
+}
+
+.heatmap__grid:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* Each row is a subgrid-free contents box so cells line up with the axis row. */
+.heatmap__row {
+  display: contents;
+}
+
+.heatmap__row-label {
+  color: var(--text-secondary);
+  font-size: 12px;
+  align-self: center;
+}
+
+.heatmap__cell {
+  position: relative;
+  height: 22px;
+  border-radius: 3px;
+  background: var(--heat-0);
+}
+
+.heatmap__cell[data-active] {
+  box-shadow: 0 0 0 2px var(--text-primary);
+  z-index: 1;
+}
+
+.heatmap__col-label {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  padding-top: 4px;
+}
+
+.heatmap__cell .tooltip--anchored {
+  bottom: calc(100% + 6px);
+}
+
+.heatmap__cell .tooltip--anchored[data-align='start'] {
+  left: 0;
+}
+
+.heatmap__cell .tooltip--anchored[data-align='center'] {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.heatmap__cell .tooltip--anchored[data-align='end'] {
+  right: 0;
+}
+
+.heatmap__legend {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 10px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.heatmap__legend > span:first-child {
+  margin-right: 6px;
+}
+
+.heatmap__legend > span:last-child {
+  margin-left: 6px;
+}
+
+.heatmap__swatch {
+  width: 18px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.heatmap__cell[data-step='1'], .heatmap__swatch[data-step='1'] { background: var(--heat-1); }
+.heatmap__cell[data-step='2'], .heatmap__swatch[data-step='2'] { background: var(--heat-2); }
+.heatmap__cell[data-step='3'], .heatmap__swatch[data-step='3'] { background: var(--heat-3); }
+.heatmap__cell[data-step='4'], .heatmap__swatch[data-step='4'] { background: var(--heat-4); }
+.heatmap__cell[data-step='5'], .heatmap__swatch[data-step='5'] { background: var(--heat-5); }
+.heatmap__cell[data-step='6'], .heatmap__swatch[data-step='6'] { background: var(--heat-6); }
+.heatmap__cell[data-step='7'], .heatmap__swatch[data-step='7'] { background: var(--heat-7); }
+
+/* ---------- Span timeline (first plays) ---------- */
+
+.span-timeline {
+  --label-width: 9rem;
+  --date-width: 6.5rem;
+  --gap: 10px;
+  position: relative;
+}
+
+.span-timeline__grid,
+.span-timeline__axis {
+  position: absolute;
+  left: calc(var(--label-width) + var(--gap) + 6px);
+  right: calc(var(--date-width) + var(--gap) + 6px);
+}
+
+.span-timeline__grid {
+  top: 0;
+  bottom: 22px;
+  pointer-events: none;
+}
+
+.span-timeline__gridline {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--gridline);
+}
+
+.span-timeline__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 22px;
+  display: grid;
+  gap: 2px;
+}
+
+.span-timeline__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--label-width) minmax(0, 1fr) var(--date-width);
+  column-gap: var(--gap);
+  align-items: center;
+  padding: 4px 6px;
+  border-radius: 6px;
+  outline: none;
+}
+
+.span-timeline__row[data-active] {
+  background: var(--hover-wash);
+}
+
+.span-timeline__row:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.span-timeline__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.span-timeline__track {
+  position: relative;
+  height: 14px;
+}
+
+.span-timeline__line {
+  position: absolute;
+  top: 6px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  opacity: 0.45;
+}
+
+.span-timeline__dot {
+  position: absolute;
+  top: 1px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface-1);
+}
+
+.span-timeline__date {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.span-timeline__axis {
+  bottom: 0;
+  height: 18px;
+}
+
+.span-timeline__tick {
+  position: absolute;
+  transform: translateX(-50%);
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}

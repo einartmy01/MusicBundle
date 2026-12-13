@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+
+# Personal listening data never goes into git.
+# Put your real Spotify exports in data/ (and `npm run sample` writes there too).
+data/
+my_spotify_data*/
+my_spotify_data*.zip
+Streaming_History_*.json
+StreamingHistory*.json
+endsong_*.json

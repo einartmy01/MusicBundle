@@ -1,0 +1,128 @@
+/*
+ * Design tokens. Components and charts use these roles, never raw hex, so a theme
+ * change happens here only. Values are the dataviz skill's validated reference palette
+ * (categorical order is CVD-checked; keep the order, and re-run the validator if you swap hues).
+ *
+ * Dark mode follows the OS, and <html data-theme="light|dark"> overrides it both ways.
+ */
+
+:root {
+  color-scheme: light;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Surfaces & ink */
+  --page: #f9f9f9;
+  --surface-1: #ffffff;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --gridline: #e7e7e7;
+  --baseline: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.1);
+  --hover-wash: rgba(11, 11, 11, 0.04);
+
+  /* Single-series accent = sequential blue / categorical slot 1 */
+  --accent: #257de0;
+  --accent-hover: #1b64be;
+
+  /* Categorical, fixed order: never cycle, never generate a 9th (fold into "Other") */
+  --series-1: #257de0; /* blue */
+  --series-2: #f47230; /* orange */
+  --series-3: #00b894; /* aqua */
+  --series-4: #f2a600; /* yellow */
+  --series-5: #ee7fac; /* magenta */
+  --series-6: #008a17; /* green */
+  --series-7: #6a4ce2; /* violet */
+  --series-8: #ec4647; /* red */
+  --series-other: #c2c2c2;
+
+  /* Sequential blue ramp (heatmaps): lightest = near zero */
+  --seq-100: #cce3fd;
+  --seq-200: #9dc8f7;
+  --seq-300: #6aabf1;
+  --seq-400: #338ced;
+  --seq-500: #2370cd;
+  --seq-600: #1757ac;
+  --seq-700: #0e3d7e;
+
+  /* Heatmap steps: sequential ramp anchored to the surface (0 = no listening) */
+  --heat-0: #f0f0f0;
+  --heat-1: #cce3fd;
+  --heat-2: #9dc8f7;
+  --heat-3: #6aabf1;
+  --heat-4: #338ced;
+  --heat-5: #2370cd;
+  --heat-6: #1757ac;
+  --heat-7: #0e3d7e;
+
+  /* Status: reserved, always with icon + label, never a series color */
+  --status-good: #0aac23;
+  --status-warning: #fbb315;
+  --status-serious: #f18a59;
+  --status-critical: #dc3c3d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme='light'])) {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface-1: #191919;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --gridline: #303030;
+    --baseline: #474747;
+    --border: rgba(255, 255, 255, 0.1);
+    --hover-wash: rgba(255, 255, 255, 0.05);
+    --accent: #338ced;
+    --accent-hover: #519ced;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-7: #9887ef;
+    --series-8: #eb6263;
+    --series-other: #474747;
+    /* Sequential flips its anchor in dark: low recedes into the dark surface, high is brightest */
+    --heat-0: #262626;
+    --heat-1: #0e3d7e;
+    --heat-2: #1757ac;
+    --heat-3: #2370cd;
+    --heat-4: #338ced;
+    --heat-5: #6aabf1;
+    --heat-6: #9dc8f7;
+    --heat-7: #cce3fd;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface-1: #191919;
+  --text-primary: #efefef;
+  --text-secondary: #9c9c9c;
+  --gridline: #303030;
+  --baseline: #474747;
+  --border: rgba(255, 255, 255, 0.1);
+  --hover-wash: rgba(255, 255, 255, 0.05);
+  --accent: #338ced;
+  --accent-hover: #519ced;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+  --series-other: #474747;
+  /* Sequential flips its anchor in dark: low recedes into the dark surface, high is brightest */
+  --heat-0: #262626;
+  --heat-1: #0e3d7e;
+  --heat-2: #1757ac;
+  --heat-3: #2370cd;
+  --heat-4: #338ced;
+  --heat-5: #6aabf1;
+  --heat-6: #9dc8f7;
+  --heat-7: #cce3fd;
+}

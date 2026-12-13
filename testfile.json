@@ -1,0 +1,18 @@
+{
+  "ts": "2026-11-01T19:22:10Z",
+  "username": "example_user",
+  "platform": "iOS",
+  "ms_played": 214500,
+  "conn_country": "NO",
+  "ip_addr": "0.0.0.0",
+  "master_metadata_track_name": "Example Song",
+  "master_metadata_album_artist_name": "Example Artist",
+  "master_metadata_album_album_name": "Example Album",
+  "spotify_track_uri": "spotify:track:0000000000000000000000",
+  "reason_start": "clickrow",
+  "reason_end": "trackdone",
+  "shuffle": false,
+  "skipped": false,
+  "offline": false,
+  "incognito_mode": false
+}
